@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: payflow-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_NAME
+        value: PayFlow API
+      - key: DATABASE_URL
+        fromDatabase:
+          name: payflow-db
+          property: connectionString
+      - key: N8N_WEBHOOK_URL
+        sync: false
+      - key: N8N_WEBHOOK_SECRET
+        sync: false
+
+databases:
+  - name: payflow-db
+    plan: free
+    databaseName: payflow
+    user: payflow
