@@ -5,14 +5,14 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Payment, WebhookEvent, generate_id
+from app.models import Customer, Merchant, Payment, WebhookEvent, generate_id
 
 logger = logging.getLogger(__name__)
 
 
 def send_payment_webhook(payment: Payment, db: Session) -> WebhookEvent:
     """
-    Send a payment event to the configured n8n webhook URL and record the attempt.
+    Send an enriched payment event to the configured n8n webhook URL and record the attempt.
 
     Delivery statuses:
     - not_configured: N8N_WEBHOOK_URL is not set.
@@ -36,6 +36,9 @@ def send_payment_webhook(payment: Payment, db: Session) -> WebhookEvent:
         db.refresh(event)
         return event
 
+    merchant = db.get(Merchant, payment.merchant_id)
+    customer = db.get(Customer, payment.customer_id)
+
     payload = {
         "event_id": event_id,
         "event_type": event_type,
@@ -50,6 +53,24 @@ def send_payment_webhook(payment: Payment, db: Session) -> WebhookEvent:
             "description": payment.description,
             "failure_reason": payment.failure_reason,
             "created_at": payment.created_at.isoformat() if payment.created_at else None,
+            "merchant": (
+                {
+                    "id": merchant.id,
+                    "name": merchant.name,
+                    "email": merchant.email,
+                }
+                if merchant
+                else None
+            ),
+            "customer": (
+                {
+                    "id": customer.id,
+                    "name": customer.name,
+                    "email": customer.email,
+                }
+                if customer
+                else None
+            ),
         },
     }
 

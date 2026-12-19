@@ -759,6 +759,67 @@
     loadPayments("");
   }
 
+  // -------------------- AUTOMATION CENTER PAGE --------------------
+  async function loadAutomationEvents() {
+    const tbody = document.getElementById("automationEventsBody");
+    if (!tbody) return;
+    try {
+      const data = await apiRequest("/api/webhook-events");
+      setBadge(
+        "automationWebhookConfig",
+        data.webhook_configured ? "Webhook Configured" : "Webhook Not Configured",
+        data.webhook_configured ? "success" : "warn"
+      );
+
+      tbody.innerHTML = "";
+      if (!data.events.length) {
+        const tr = document.createElement("tr");
+        const td = makeCell("No webhook events recorded yet. Click 'Run Test Automation' to trigger one.", "empty-cell");
+        td.colSpan = 7;
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      data.events.forEach((ev) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(makeCell(ev.id, "mono"));
+        tr.appendChild(makeCell(ev.event_type, "mono"));
+        tr.appendChild(makeCell(ev.payment_id, "mono"));
+        tr.appendChild(makeBadgeCell(ev.delivery_status, deliveryVariant(ev.delivery_status)));
+        tr.appendChild(makeCell(ev.http_status_code ? String(ev.http_status_code) : "—"));
+        tr.appendChild(makeCell(ev.error_message || "—"));
+        tr.appendChild(makeCell(formatTime(ev.created_at)));
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      showToast(`Failed to load automation events: ${err.message}`, "error");
+    }
+  }
+
+  function initAutomationPage() {
+    const runBtn = document.getElementById("runTestAutomationBtn");
+    if (runBtn) {
+      runBtn.addEventListener("click", async () => {
+        runBtn.disabled = true;
+        runBtn.textContent = "Triggering...";
+        try {
+          const result = await apiRequest("/api/automation/test", { method: "POST" });
+          const ev = result.webhook_event;
+          const msg = `Created ${result.payment.id} → ${ev.id} (${ev.delivery_status})`;
+          showToast(msg, ev.delivery_status === "failed" ? "error" : "success");
+          await loadAutomationEvents();
+        } catch (err) {
+          showToast(`Test automation failed: ${err.message}`, "error");
+        } finally {
+          runBtn.disabled = false;
+          runBtn.textContent = "Run Test Automation";
+        }
+      });
+    }
+    loadAutomationEvents();
+  }
+
   // -------------------- PAGE BOOTSTRAP --------------------
   const refreshBtn = document.getElementById("refreshBtn");
 
@@ -789,5 +850,11 @@
       );
     }
     initPaymentsPage();
+  } else if (document.getElementById("automationPage")) {
+    refreshHeaderHealth();
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", loadAutomationEvents);
+    }
+    initAutomationPage();
   }
 })();

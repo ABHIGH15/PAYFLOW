@@ -25,6 +25,7 @@ from app.auth import (
 from app.config import settings
 from app.database import get_db
 from app.models import Customer, Merchant, Payment, WebhookEvent
+from app.services.webhook_service import send_payment_webhook
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -211,6 +212,21 @@ def payments_page(
         "Payment Simulator",
         "Simulate succeeded or failed transactions and inspect generated webhook events",
         "payments",
+    )
+
+
+@router.get("/ui/automation", response_class=HTMLResponse)
+def automation_page(
+    request: Request,
+    session: dict = Depends(require_dashboard_page),
+):
+    return _render_dashboard_page(
+        request,
+        session,
+        "automation.html",
+        "Automation Center",
+        "Trigger synthetic payment events and monitor webhook deliveries to n8n",
+        "automation",
     )
 
 
@@ -438,4 +454,101 @@ def payment_detail(
             }
             for e in events
         ],
+    }
+
+
+@router.get("/api/webhook-events")
+def list_webhook_events(
+    db: Session = Depends(get_db),
+    _session: dict = Depends(require_dashboard_api),
+) -> dict:
+    events = list(
+        db.scalars(select(WebhookEvent).order_by(WebhookEvent.created_at.desc()).limit(50))
+    )
+    return {
+        "webhook_configured": bool(settings.n8n_webhook_url),
+        "events": [
+            {
+                "id": e.id,
+                "payment_id": e.payment_id,
+                "event_type": e.event_type,
+                "delivery_status": e.delivery_status,
+                "http_status_code": e.http_status_code,
+                "error_message": e.error_message,
+                "created_at": e.created_at.isoformat(),
+            }
+            for e in events
+        ],
+    }
+
+
+@router.post("/api/automation/test", status_code=status.HTTP_201_CREATED)
+def run_test_automation(
+    db: Session = Depends(get_db),
+    _session: dict = Depends(require_dashboard_api),
+) -> dict:
+    """Create a synthetic failed payment and trigger the existing webhook pipeline."""
+    merchant = db.scalar(
+        select(Merchant).where(Merchant.email == "automation-demo@payflow.example")
+    )
+    if not merchant:
+        merchant = Merchant(
+            name="PayFlow Demo Store",
+            email="automation-demo@payflow.example",
+        )
+        db.add(merchant)
+        db.commit()
+        db.refresh(merchant)
+
+    customer = db.scalar(
+        select(Customer).where(
+            Customer.merchant_id == merchant.id,
+            Customer.email == "alex.rivera@example.com",
+        )
+    )
+    if not customer:
+        customer = Customer(
+            merchant_id=merchant.id,
+            name="Alex Rivera",
+            email="alex.rivera@example.com",
+        )
+        db.add(customer)
+        db.commit()
+        db.refresh(customer)
+
+    payment = Payment(
+        merchant_id=merchant.id,
+        customer_id=customer.id,
+        amount=4999,
+        currency="USD",
+        status="failed",
+        description="Synthetic n8n automation test",
+        failure_reason="insufficient_funds",
+    )
+    db.add(payment)
+    db.commit()
+    db.refresh(payment)
+
+    event = send_payment_webhook(payment, db)
+
+    return {
+        "payment": {
+            "id": payment.id,
+            "merchant_id": payment.merchant_id,
+            "customer_id": payment.customer_id,
+            "amount": payment.amount,
+            "currency": payment.currency,
+            "status": payment.status,
+            "failure_reason": payment.failure_reason,
+            "created_at": payment.created_at.isoformat(),
+        },
+        "webhook_event": {
+            "id": event.id,
+            "payment_id": event.payment_id,
+            "event_type": event.event_type,
+            "delivery_status": event.delivery_status,
+            "http_status_code": event.http_status_code,
+            "error_message": event.error_message,
+            "created_at": event.created_at.isoformat(),
+        },
     }

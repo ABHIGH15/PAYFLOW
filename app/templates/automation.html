@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="panel" id="automationPage">
+  <div class="panel-header panel-header-actions">
+    <div>
+      <h2>Test Automation Pipeline</h2>
+      <span class="panel-meta">POST /api/automation/test → n8n Webhook</span>
+    </div>
+    <div class="inline-search">
+      <span id="automationWebhookConfig" class="badge badge-neutral">Checking webhook...</span>
+      <button type="button" id="runTestAutomationBtn" class="btn btn-primary">
+        Run Test Automation
+      </button>
+    </div>
+  </div>
+  <div class="panel-body">
+    <p class="muted-text">
+      Clicking <strong>Run Test Automation</strong> creates a synthetic failed payment (<code>$49.99 USD</code>,
+      <code>insufficient_funds</code>) for demo customer <strong>Alex Rivera</strong> and posts the
+      <code>payment.failed</code> event to your backend's <code>N8N_WEBHOOK_URL</code>.
+    </p>
+    <p class="muted-text" style="margin-top: 8px;">
+      <strong>Important:</strong> An <code>accepted</code> status (HTTP 2xx) means n8n received the webhook—not that
+      downstream Zoho CRM workflow steps have finished.
+    </p>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <h2>Webhook Delivery History</h2>
+    <span class="panel-meta">GET /api/webhook-events (latest 50 attempts)</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Event ID</th>
+          <th>Event Type</th>
+          <th>Payment ID</th>
+          <th>Webhook Status</th>
+          <th>HTTP Code</th>
+          <th>Error / Details</th>
+          <th>Trigger Time</th>
+        </tr>
+      </thead>
+      <tbody id="automationEventsBody">
+        <tr><td colspan="7" class="empty-cell">Loading webhook events...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
