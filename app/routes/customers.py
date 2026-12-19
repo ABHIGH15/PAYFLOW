@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -35,5 +35,11 @@ def create_customer(payload: CustomerCreate, db: Session = Depends(get_db)) -> C
 
 
 @router.get("", response_model=list[CustomerResponse])
-def list_customers(db: Session = Depends(get_db)) -> list[Customer]:
-    return list(db.scalars(select(Customer).order_by(Customer.created_at.desc())))
+def list_customers(
+    merchant_id: str | None = Query(default=None, description="Filter customers by merchant ID"),
+    db: Session = Depends(get_db),
+) -> list[Customer]:
+    stmt = select(Customer).order_by(Customer.created_at.desc())
+    if merchant_id and merchant_id.strip():
+        stmt = stmt.where(Customer.merchant_id == merchant_id.strip())
+    return list(db.scalars(stmt))

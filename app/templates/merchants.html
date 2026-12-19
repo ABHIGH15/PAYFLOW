@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="workspace-grid" id="merchantsPage">
+  <div class="panel">
+    <div class="panel-header">
+      <h2>Create Merchant</h2>
+      <span class="panel-meta">POST /merchants</span>
+    </div>
+    <form id="createMerchantForm" class="panel-body stack-form">
+      <label class="field">
+        <span>Business / Store Name</span>
+        <input type="text" id="merchantName" placeholder="e.g. Acme Coffee Roasters" maxlength="120" required />
+      </label>
+
+      <label class="field">
+        <span>Contact Email</span>
+        <input type="email" id="merchantEmail" placeholder="billing@acmecoffee.example" maxlength="255" required />
+      </label>
+
+      <button type="submit" id="createMerchantBtn" class="btn btn-primary">Create Merchant</button>
+    </form>
+  </div>
+
+  <div class="panel" id="merchantDetailPanel">
+    <div class="panel-header">
+      <h2>Merchant Details</h2>
+      <span class="panel-meta" id="merchantDetailId">Select a merchant</span>
+    </div>
+    <div class="panel-body" id="merchantDetailBody">
+      <p class="muted-text">Click <strong>Inspect</strong> on any merchant row to view its customers and payments.</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header panel-header-actions">
+    <div>
+      <h2>All Merchants</h2>
+      <span class="panel-meta">GET /merchants</span>
+    </div>
+    <form id="merchantSearchForm" class="inline-search">
+      <input type="search" id="merchantSearchInput" placeholder="Search name, email, or mer_..." />
+      <button type="submit" class="btn btn-secondary">Search</button>
+      <button type="button" id="merchantClearSearch" class="btn btn-secondary">Reset</button>
+    </form>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Merchant ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="merchantsTableBody">
+        <tr><td colspan="5" class="empty-cell">Loading merchants...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

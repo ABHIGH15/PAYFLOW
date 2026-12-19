@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="workspace-grid" id="paymentsPage">
+  <div class="panel">
+    <div class="panel-header">
+      <h2>Payment Simulator</h2>
+      <span class="panel-meta">POST /payments</span>
+    </div>
+    <form id="simulatePaymentForm" class="panel-body stack-form">
+      <div class="form-row">
+        <label class="field">
+          <span>Merchant</span>
+          <select id="payMerchantId" required>
+            <option value="">Loading merchants...</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Customer (filtered by merchant)</span>
+          <select id="payCustomerId" required>
+            <option value="">Select a merchant first</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="form-row">
+        <label class="field">
+          <span>Amount</span>
+          <input type="number" id="payAmount" step="0.01" min="0.01" value="49.99" required />
+          <small class="field-hint" id="amountCentsHint">Sent to API as 4999 smallest units</small>
+        </label>
+
+        <label class="field">
+          <span>Currency</span>
+          <select id="payCurrency">
+            <option value="USD" selected>USD ($)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="GBP">GBP (£)</option>
+            <option value="INR">INR (₹)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="field">
+        <span>Simulated Outcome</span>
+        <div class="outcome-group">
+          <label class="outcome-option">
+            <input type="radio" name="outcome" value="succeeded" checked />
+            <span class="outcome-card outcome-success">
+              <strong>Succeeded</strong>
+              <small>Triggers <code>payment.succeeded</code></small>
+            </span>
+          </label>
+          <label class="outcome-option">
+            <input type="radio" name="outcome" value="failed" />
+            <span class="outcome-card outcome-danger">
+              <strong>Failed</strong>
+              <small>Triggers <code>payment.failed</code></small>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div id="failureReasonGroup" class="form-row hidden">
+        <label class="field">
+          <span>Failure Reason Preset</span>
+          <select id="payFailurePreset">
+            <option value="insufficient_funds">insufficient_funds</option>
+            <option value="card_declined">card_declined</option>
+            <option value="expired_card">expired_card</option>
+            <option value="risk_check_failed">risk_check_failed</option>
+            <option value="custom">Custom reason...</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Failure Reason Sent</span>
+          <input type="text" id="payFailureCustom" value="insufficient_funds" maxlength="255" />
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Description</span>
+        <input type="text" id="payDescription" placeholder="e.g. Pro Plan Monthly Subscription" maxlength="255" />
+      </label>
+
+      <details class="payload-preview">
+        <summary>Inspect JSON request body</summary>
+        <pre id="payPayloadPreview">{}</pre>
+      </details>
+
+      <button type="submit" id="simulatePaymentBtn" class="btn btn-primary">Run Simulated Payment</button>
+    </form>
+  </div>
+
+  <div class="panel" id="paymentDetailPanel">
+    <div class="panel-header">
+      <h2>Payment &amp; Generated Event</h2>
+      <span class="panel-meta" id="paymentDetailId">Select a payment</span>
+    </div>
+    <div class="panel-body" id="paymentDetailBody">
+      <p class="muted-text">Run a simulated payment or click <strong>Inspect</strong> on any row to see its payment fields and webhook delivery status.</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header panel-header-actions">
+    <div>
+      <h2>All Payments</h2>
+      <span class="panel-meta">GET /payments</span>
+    </div>
+    <div class="inline-search">
+      <select id="paymentStatusFilter">
+        <option value="">All Statuses</option>
+        <option value="succeeded">Succeeded only</option>
+        <option value="failed">Failed only</option>
+      </select>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Payment ID</th>
+          <th>Merchant</th>
+          <th>Customer</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th>Reason / Description</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="paymentsTableBody">
+        <tr><td colspan="8" class="empty-cell">Loading payments...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

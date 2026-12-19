@@ -32,6 +32,28 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 router = APIRouter(tags=["Dashboard"])
 
 
+def _render_dashboard_page(
+    request: Request,
+    session: dict,
+    template_name: str,
+    page_title: str,
+    page_subtitle: str,
+    active_page: str,
+):
+    return templates.TemplateResponse(
+        request=request,
+        name=template_name,
+        context={
+            "app_name": settings.app_name,
+            "page_title": page_title,
+            "page_subtitle": page_subtitle,
+            "active_page": active_page,
+            "username": session["u"],
+            "csrf_token": session["csrf"],
+        },
+    )
+
+
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request):
     if get_session(request):
@@ -115,7 +137,6 @@ def login_submit(
 def logout(request: Request, csrf_token: str = Form(default="")):
     session = get_session(request)
     if session:
-        # Allow either HTML form csrf_token or X-CSRF-Token header
         expected = session.get("csrf", "")
         if csrf_token:
             import secrets
@@ -138,16 +159,58 @@ def overview_page(
     request: Request,
     session: dict = Depends(require_dashboard_page),
 ):
-    return templates.TemplateResponse(
-        request=request,
-        name="overview.html",
-        context={
-            "app_name": settings.app_name,
-            "page_title": "Overview",
-            "active_page": "overview",
-            "username": session["u"],
-            "csrf_token": session["csrf"],
-        },
+    return _render_dashboard_page(
+        request,
+        session,
+        "overview.html",
+        "Overview",
+        "Simulated payment operations & automation monitoring",
+        "overview",
+    )
+
+
+@router.get("/ui/merchants", response_class=HTMLResponse)
+def merchants_page(
+    request: Request,
+    session: dict = Depends(require_dashboard_page),
+):
+    return _render_dashboard_page(
+        request,
+        session,
+        "merchants.html",
+        "Merchants",
+        "Create, search, and inspect merchant accounts",
+        "merchants",
+    )
+
+
+@router.get("/ui/customers", response_class=HTMLResponse)
+def customers_page(
+    request: Request,
+    session: dict = Depends(require_dashboard_page),
+):
+    return _render_dashboard_page(
+        request,
+        session,
+        "customers.html",
+        "Customers",
+        "Create customers linked to merchants and inspect payment history",
+        "customers",
+    )
+
+
+@router.get("/ui/payments", response_class=HTMLResponse)
+def payments_page(
+    request: Request,
+    session: dict = Depends(require_dashboard_page),
+):
+    return _render_dashboard_page(
+        request,
+        session,
+        "payments.html",
+        "Payment Simulator",
+        "Simulate succeeded or failed transactions and inspect generated webhook events",
+        "payments",
     )
 
 
@@ -217,5 +280,162 @@ def overview_data(
                 "created_at": e.created_at.isoformat(),
             }
             for e in recent_events
+        ],
+    }
+
+
+@router.get("/api/merchants/{merchant_id}")
+def merchant_detail(
+    merchant_id: str,
+    db: Session = Depends(get_db),
+    _session: dict = Depends(require_dashboard_api),
+) -> dict:
+    merchant = db.get(Merchant, merchant_id)
+    if not merchant:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Merchant '{merchant_id}' not found.",
+        )
+
+    customers = list(
+        db.scalars(
+            select(Customer)
+            .where(Customer.merchant_id == merchant_id)
+            .order_by(Customer.created_at.desc())
+        )
+    )
+    payments = list(
+        db.scalars(
+            select(Payment)
+            .where(Payment.merchant_id == merchant_id)
+            .order_by(Payment.created_at.desc())
+        )
+    )
+
+    return {
+        "merchant": {
+            "id": merchant.id,
+            "name": merchant.name,
+            "email": merchant.email,
+            "created_at": merchant.created_at.isoformat(),
+        },
+        "customers": [
+            {
+                "id": c.id,
+                "name": c.name,
+                "email": c.email,
+                "created_at": c.created_at.isoformat(),
+            }
+            for c in customers
+        ],
+        "payments": [
+            {
+                "id": p.id,
+                "customer_id": p.customer_id,
+                "amount": p.amount,
+                "currency": p.currency,
+                "status": p.status,
+                "description": p.description,
+                "failure_reason": p.failure_reason,
+                "created_at": p.created_at.isoformat(),
+            }
+            for p in payments
+        ],
+    }
+
+
+@router.get("/api/customers/{customer_id}")
+def customer_detail(
+    customer_id: str,
+    db: Session = Depends(get_db),
+    _session: dict = Depends(require_dashboard_api),
+) -> dict:
+    customer = db.get(Customer, customer_id)
+    if not customer:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Customer '{customer_id}' not found.",
+        )
+
+    merchant = db.get(Merchant, customer.merchant_id)
+    payments = list(
+        db.scalars(
+            select(Payment)
+            .where(Payment.customer_id == customer_id)
+            .order_by(Payment.created_at.desc())
+        )
+    )
+
+    return {
+        "customer": {
+            "id": customer.id,
+            "merchant_id": customer.merchant_id,
+            "merchant_name": merchant.name if merchant else customer.merchant_id,
+            "name": customer.name,
+            "email": customer.email,
+            "created_at": customer.created_at.isoformat(),
+        },
+        "payments": [
+            {
+                "id": p.id,
+                "amount": p.amount,
+                "currency": p.currency,
+                "status": p.status,
+                "description": p.description,
+                "failure_reason": p.failure_reason,
+                "created_at": p.created_at.isoformat(),
+            }
+            for p in payments
+        ],
+    }
+
+
+@router.get("/api/payments/{payment_id}")
+def payment_detail(
+    payment_id: str,
+    db: Session = Depends(get_db),
+    _session: dict = Depends(require_dashboard_api),
+) -> dict:
+    payment = db.get(Payment, payment_id)
+    if not payment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Payment '{payment_id}' not found.",
+        )
+
+    merchant = db.get(Merchant, payment.merchant_id)
+    customer = db.get(Customer, payment.customer_id)
+    events = list(
+        db.scalars(
+            select(WebhookEvent)
+            .where(WebhookEvent.payment_id == payment_id)
+            .order_by(WebhookEvent.created_at.desc())
+        )
+    )
+
+    return {
+        "payment": {
+            "id": payment.id,
+            "merchant_id": payment.merchant_id,
+            "merchant_name": merchant.name if merchant else payment.merchant_id,
+            "customer_id": payment.customer_id,
+            "customer_name": customer.name if customer else payment.customer_id,
+            "amount": payment.amount,
+            "currency": payment.currency,
+            "status": payment.status,
+            "description": payment.description,
+            "failure_reason": payment.failure_reason,
+            "created_at": payment.created_at.isoformat(),
+        },
+        "webhook_events": [
+            {
+                "id": e.id,
+                "event_type": e.event_type,
+                "delivery_status": e.delivery_status,
+                "http_status_code": e.http_status_code,
+                "error_message": e.error_message,
+                "created_at": e.created_at.isoformat(),
+            }
+            for e in events
         ],
     }

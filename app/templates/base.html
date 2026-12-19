@@ -22,18 +22,15 @@
         <a href="/" class="nav-item {% if active_page == 'overview' %}active{% endif %}">
           <span>Overview</span>
         </a>
-        <span class="nav-item disabled" title="Coming in Stage 3">
+        <a href="/ui/merchants" class="nav-item {% if active_page == 'merchants' %}active{% endif %}">
           <span>Merchants</span>
-          <span class="pill-soon">Stage 3</span>
-        </span>
-        <span class="nav-item disabled" title="Coming in Stage 3">
+        </a>
+        <a href="/ui/customers" class="nav-item {% if active_page == 'customers' %}active{% endif %}">
           <span>Customers</span>
-          <span class="pill-soon">Stage 3</span>
-        </span>
-        <span class="nav-item disabled" title="Coming in Stage 3">
-          <span>Payments</span>
-          <span class="pill-soon">Stage 3</span>
-        </span>
+        </a>
+        <a href="/ui/payments" class="nav-item {% if active_page == 'payments' %}active{% endif %}">
+          <span>Payment Simulator</span>
+        </a>
         <span class="nav-item disabled" title="Coming in Stage 4">
           <span>Automation</span>
           <span class="pill-soon">Stage 4</span>
@@ -57,7 +54,7 @@
           <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button>
           <div>
             <h1 class="page-title">{{ page_title }}</h1>
-            <p class="page-subtitle">Simulated payment operations &amp; automation monitoring</p>
+            <p class="page-subtitle">{{ page_subtitle | default("Simulated payment operations & automation monitoring") }}</p>
           </div>
         </div>
 

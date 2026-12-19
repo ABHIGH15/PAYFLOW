@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.auth import require_api_auth
@@ -31,5 +31,18 @@ def create_merchant(payload: MerchantCreate, db: Session = Depends(get_db)) -> M
 
 
 @router.get("", response_model=list[MerchantResponse])
-def list_merchants(db: Session = Depends(get_db)) -> list[Merchant]:
-    return list(db.scalars(select(Merchant).order_by(Merchant.created_at.desc())))
+def list_merchants(
+    q: str | None = Query(default=None, description="Search by merchant name, email, or ID"),
+    db: Session = Depends(get_db),
+) -> list[Merchant]:
+    stmt = select(Merchant).order_by(Merchant.created_at.desc())
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Merchant.name.ilike(term),
+                Merchant.email.ilike(term),
+                Merchant.id.ilike(term),
+            )
+        )
+    return list(db.scalars(stmt))

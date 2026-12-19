@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -55,8 +57,16 @@ def create_payment(payload: PaymentCreate, db: Session = Depends(get_db)) -> Pay
 
 
 @router.get("", response_model=list[PaymentResponse])
-def list_payments(db: Session = Depends(get_db)) -> list[Payment]:
-    return list(db.scalars(select(Payment).order_by(Payment.created_at.desc())))
+def list_payments(
+    status_filter: Literal["succeeded", "failed"] | None = Query(
+        default=None, alias="status", description="Filter payments by status"
+    ),
+    db: Session = Depends(get_db),
+) -> list[Payment]:
+    stmt = select(Payment).order_by(Payment.created_at.desc())
+    if status_filter:
+        stmt = stmt.where(Payment.status == status_filter)
+    return list(db.scalars(stmt))
 
 
 @router.get("/{payment_id}", response_model=PaymentResponse)

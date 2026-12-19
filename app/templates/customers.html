@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="workspace-grid" id="customersPage">
+  <div class="panel">
+    <div class="panel-header">
+      <h2>Create Customer</h2>
+      <span class="panel-meta">POST /customers</span>
+    </div>
+    <form id="createCustomerForm" class="panel-body stack-form">
+      <label class="field">
+        <span>Merchant</span>
+        <select id="customerMerchantId" required>
+          <option value="">Loading merchants...</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Customer Name</span>
+        <input type="text" id="customerName" placeholder="e.g. Maya Lin" maxlength="120" required />
+      </label>
+
+      <label class="field">
+        <span>Customer Email</span>
+        <input type="email" id="customerEmail" placeholder="maya.lin@example.com" maxlength="255" required />
+      </label>
+
+      <button type="submit" id="createCustomerBtn" class="btn btn-primary">Create Customer</button>
+    </form>
+  </div>
+
+  <div class="panel" id="customerDetailPanel">
+    <div class="panel-header">
+      <h2>Customer Details &amp; Payment History</h2>
+      <span class="panel-meta" id="customerDetailId">Select a customer</span>
+    </div>
+    <div class="panel-body" id="customerDetailBody">
+      <p class="muted-text">Click <strong>Inspect</strong> on any customer row to view their profile and payments.</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header panel-header-actions">
+    <div>
+      <h2>All Customers</h2>
+      <span class="panel-meta">GET /customers</span>
+    </div>
+    <div class="inline-search">
+      <select id="customerFilterMerchant">
+        <option value="">All Merchants</option>
+      </select>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Customer ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Merchant ID</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="customersTableBody">
+        <tr><td colspan="6" class="empty-cell">Loading customers...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
