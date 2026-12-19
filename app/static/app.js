@@ -785,7 +785,7 @@
         const tr = document.createElement("tr");
         tr.appendChild(makeCell(ev.id, "mono"));
         tr.appendChild(makeCell(ev.event_type, "mono"));
-        tr.appendChild(makeCell(ev.payment_id, "mono"));
+        tr.appendChild(makeCell(ev.entity_id || ev.payment_id || "—", "mono"));
         tr.appendChild(makeBadgeCell(ev.delivery_status, deliveryVariant(ev.delivery_status)));
         tr.appendChild(makeCell(ev.http_status_code ? String(ev.http_status_code) : "—"));
         tr.appendChild(makeCell(ev.error_message || "—"));

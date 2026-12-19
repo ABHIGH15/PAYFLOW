@@ -6,6 +6,7 @@ from app.auth import require_api_auth
 from app.database import get_db
 from app.models import Customer, Merchant
 from app.schemas import CustomerCreate, CustomerResponse
+from app.services.webhook_service import send_customer_webhook
 
 router = APIRouter(
     prefix="/customers",
@@ -31,6 +32,7 @@ def create_customer(payload: CustomerCreate, db: Session = Depends(get_db)) -> C
     db.add(customer)
     db.commit()
     db.refresh(customer)
+    send_customer_webhook(customer, db)
     return customer
 
 

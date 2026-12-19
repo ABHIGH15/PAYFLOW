@@ -1,0 +1,840 @@
+{
+  "name": "PayFlow Complete Business Automation (Onboarding + Payments + Zoho CRM + Gmail + Calendar)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "payflow-events",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "PayFlow Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        420
+      ],
+      "webhookId": "payflow-events-trigger",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_HEADER_AUTH_ID",
+          "name": "PayFlow Webhook Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst body = input.body || input;\nconst data = body.data || {};\nconst customer = data.customer || {};\nconst merchant = data.merchant || {};\n\nconst eventId = body.event_id || '';\nconst eventType = body.event_type || '';\nconst paymentId = data.payment_id || '';\nconst status = data.status || '';\n\nconst merchantId = data.merchant_id || merchant.id || '';\nconst merchantName = (merchant.name || 'PayFlow Merchant').trim();\nconst merchantEmail = (merchant.email || '').trim();\n\nconst customerId = data.customer_id || customer.id || '';\nconst customerFullName = (customer.name || 'PayFlow Customer').trim();\nconst customerEmail = (customer.email || '').trim();\n\nlet isValid = false;\nif (eventType === 'merchant.created') {\n  isValid = Boolean(eventId && merchantId && merchantEmail);\n} else if (eventType === 'customer.created') {\n  isValid = Boolean(eventId && customerId && customerEmail);\n} else if (eventType === 'payment.succeeded' || eventType === 'payment.failed') {\n  isValid = Boolean(eventId && paymentId && customerEmail && (status === 'succeeded' || status === 'failed'));\n}\n\n// Deduplicate repeated webhook deliveries using workflow static data\nconst staticData = $getWorkflowStaticData('global');\nif (!Array.isArray(staticData.processedEventIds)) {\n  staticData.processedEventIds = [];\n}\nconst isDuplicate = eventId ? staticData.processedEventIds.includes(eventId) : false;\n\nif (isValid && !isDuplicate) {\n  staticData.processedEventIds.push(eventId);\n  if (staticData.processedEventIds.length > 200) {\n    staticData.processedEventIds = staticData.processedEventIds.slice(-200);\n  }\n}\n\nconst nameParts = customerFullName.split(/\\s+/);\nconst firstName = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : '';\nconst lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : nameParts[0];\n\nconst amountMajor = Number((Number(data.amount || 0) / 100).toFixed(2));\nconst currency = (data.currency || 'USD').toUpperCase();\nconst failureReason = data.failure_reason || 'unspecified_failure';\nconst description = data.description || 'PayFlow simulated payment';\n\nconst now = new Date();\nconst todayDate = now.toISOString().slice(0, 10);\nconst followUpStart = new Date(now.getTime() + 24 * 60 * 60 * 1000);\nconst followUpEnd = new Date(followUpStart.getTime() + 30 * 60 * 1000);\nconst kickoffStart = new Date(now.getTime() + 48 * 60 * 60 * 1000);\nconst kickoffEnd = new Date(kickoffStart.getTime() + 30 * 60 * 1000);\n\nreturn [\n  {\n    json: {\n      shouldProcess: isValid && !isDuplicate,\n      isValid,\n      isDuplicate,\n      eventId,\n      eventType,\n      paymentId,\n      status,\n      amountCents: Number(data.amount || 0),\n      amountMajor,\n      currency,\n      failureReason,\n      description,\n      merchantId,\n      merchantName,\n      merchantEmail,\n      customerId,\n      customerName: customerFullName,\n      firstName,\n      lastName,\n      customerEmail,\n      dealName: paymentId ? `PayFlow ${paymentId} (${amountMajor} ${currency})` : '',\n      zohoStage: status === 'succeeded' ? 'Closed Won' : 'Closed Lost',\n      closingDate: todayDate,\n      followUpStart: followUpStart.toISOString(),\n      followUpEnd: followUpEnd.toISOString(),\n      kickoffStart: kickoffStart.toISOString(),\n      kickoffEnd: kickoffEnd.toISOString(),\n      receivedAt: now.toISOString()\n    }\n  }\n];"
+      },
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "Validate, Deduplicate & Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-should-process",
+              "leftValue": "={{ $json.shouldProcess }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "Is Valid & Not Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        640,
+        420
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "10000000-0000-4000-8000-000000000004",
+      "name": "Skip Invalid or Duplicate Event",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-merchant-created",
+              "leftValue": "={{ $('Validate, Deduplicate & Normalize').item.json.eventType }}",
+              "rightValue": "merchant.created",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000014",
+      "name": "Is Merchant Created?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "account",
+        "operation": "upsert",
+        "accountName": "={{ $('Validate, Deduplicate & Normalize').item.json.merchantName }}",
+        "additionalFields": {
+          "Description": "=PayFlow Merchant ID: {{ $('Validate, Deduplicate & Normalize').item.json.merchantId }} | Email: {{ $('Validate, Deduplicate & Normalize').item.json.merchantEmail }}"
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000015",
+      "name": "Zoho CRM: Upsert Onboarded Merchant",
+      "type": "n8n-nodes-base.zohoCrm",
+      "typeVersion": 1,
+      "position": [
+        1140,
+        80
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "zohoOAuth2Api": {
+          "id": "REPLACE_WITH_ZOHO_CREDENTIAL_ID",
+          "name": "PayFlow Zoho CRM (.in)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.zohoapis.in/crm/v6/Tasks",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "zohoOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ data: [{ Subject: 'Complete merchant onboarding for ' + $('Validate, Deduplicate & Normalize').item.json.merchantName + ' (' + $('Validate, Deduplicate & Normalize').item.json.merchantId + ')', Priority: 'Normal', Status: 'Not Started', Due_Date: $('Validate, Deduplicate & Normalize').item.json.closingDate, Description: 'Merchant Email: ' + $('Validate, Deduplicate & Normalize').item.json.merchantEmail + ' | Verify payout setup and welcome call.' }] }) }}",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000016",
+      "name": "Zoho CRM: Create Onboarding Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1400,
+        80
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "continueOnFail": true,
+      "credentials": {
+        "zohoOAuth2Api": {
+          "id": "REPLACE_WITH_ZOHO_CREDENTIAL_ID",
+          "name": "PayFlow Zoho CRM (.in)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "mode": "id",
+          "value": "primary"
+        },
+        "start": "={{ $('Validate, Deduplicate & Normalize').item.json.kickoffStart }}",
+        "end": "={{ $('Validate, Deduplicate & Normalize').item.json.kickoffEnd }}",
+        "additionalFields": {
+          "summary": "=PayFlow Merchant Onboarding Kickoff: {{ $('Validate, Deduplicate & Normalize').item.json.merchantName }}",
+          "description": "=Welcome onboarding session for merchant {{ $('Validate, Deduplicate & Normalize').item.json.merchantName }} ({{ $('Validate, Deduplicate & Normalize').item.json.merchantId }}).",
+          "attendees": [
+            "={{ $('Validate, Deduplicate & Normalize').item.json.merchantEmail }}"
+          ]
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000017",
+      "name": "Google Calendar: Schedule Onboarding Kickoff",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1660,
+        80
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "REPLACE_WITH_GCAL_CREDENTIAL_ID",
+          "name": "Google Calendar Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Validate, Deduplicate & Normalize').item.json.merchantEmail }}",
+        "subject": "=Welcome to PayFlow, {{ $('Validate, Deduplicate & Normalize').item.json.merchantName }}!",
+        "message": "=Hi {{ $('Validate, Deduplicate & Normalize').item.json.merchantName }},\n\nWelcome aboard! Your PayFlow merchant account is now active.\n\nMerchant ID: {{ $('Validate, Deduplicate & Normalize').item.json.merchantId }}\n\nWhat happens next:\n1. You can start adding customers and running transactions right away.\n2. Our onboarding team has scheduled a kickoff call on your calendar.\n\nBest regards,\nPayFlow Merchant Onboarding",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000018",
+      "name": "Gmail: Send Merchant Welcome Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1920,
+        80
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-customer-created",
+              "leftValue": "={{ $('Validate, Deduplicate & Normalize').item.json.eventType }}",
+              "rightValue": "customer.created",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000019",
+      "name": "Is Customer Created?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1140,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "account",
+        "operation": "upsert",
+        "accountName": "={{ $('Validate, Deduplicate & Normalize').item.json.merchantName }}",
+        "additionalFields": {
+          "Description": "=PayFlow Merchant ID: {{ $('Validate, Deduplicate & Normalize').item.json.merchantId }}"
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000020",
+      "name": "Zoho CRM: Upsert Customer's Merchant",
+      "type": "n8n-nodes-base.zohoCrm",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        280
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "zohoOAuth2Api": {
+          "id": "REPLACE_WITH_ZOHO_CREDENTIAL_ID",
+          "name": "PayFlow Zoho CRM (.in)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "upsert",
+        "lastName": "={{ $('Validate, Deduplicate & Normalize').item.json.lastName }}",
+        "additionalFields": {
+          "First_Name": "={{ $('Validate, Deduplicate & Normalize').item.json.firstName }}",
+          "Email": "={{ $('Validate, Deduplicate & Normalize').item.json.customerEmail }}",
+          "Description": "=PayFlow Customer ID: {{ $('Validate, Deduplicate & Normalize').item.json.customerId }}"
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000021",
+      "name": "Zoho CRM: Upsert New Customer",
+      "type": "n8n-nodes-base.zohoCrm",
+      "typeVersion": 1,
+      "position": [
+        1660,
+        280
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "zohoOAuth2Api": {
+          "id": "REPLACE_WITH_ZOHO_CREDENTIAL_ID",
+          "name": "PayFlow Zoho CRM (.in)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Validate, Deduplicate & Normalize').item.json.customerEmail }}",
+        "subject": "=Welcome to {{ $('Validate, Deduplicate & Normalize').item.json.merchantName }} via PayFlow",
+        "message": "=Hi {{ $('Validate, Deduplicate & Normalize').item.json.customerName }},\n\nYour customer profile with {{ $('Validate, Deduplicate & Normalize').item.json.merchantName }} has been created.\n\nCustomer ID: {{ $('Validate, Deduplicate & Normalize').item.json.customerId }}\n\nBest regards,\nPayFlow Automated Billing",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000022",
+      "name": "Gmail: Send Customer Welcome Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1920,
+        280
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "account",
+        "operation": "upsert",
+        "accountName": "={{ $('Validate, Deduplicate & Normalize').item.json.merchantName }}",
+        "additionalFields": {
+          "Description": "=PayFlow Merchant ID: {{ $('Validate, Deduplicate & Normalize').item.json.merchantId }}"
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000005",
+      "name": "Zoho CRM: Upsert Merchant Account",
+      "type": "n8n-nodes-base.zohoCrm",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        540
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "zohoOAuth2Api": {
+          "id": "REPLACE_WITH_ZOHO_CREDENTIAL_ID",
+          "name": "PayFlow Zoho CRM (.in)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "upsert",
+        "lastName": "={{ $('Validate, Deduplicate & Normalize').item.json.lastName }}",
+        "additionalFields": {
+          "First_Name": "={{ $('Validate, Deduplicate & Normalize').item.json.firstName }}",
+          "Email": "={{ $('Validate, Deduplicate & Normalize').item.json.customerEmail }}",
+          "Description": "=PayFlow Customer ID: {{ $('Validate, Deduplicate & Normalize').item.json.customerId }}"
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000006",
+      "name": "Zoho CRM: Upsert Customer Contact",
+      "type": "n8n-nodes-base.zohoCrm",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        540
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "zohoOAuth2Api": {
+          "id": "REPLACE_WITH_ZOHO_CREDENTIAL_ID",
+          "name": "PayFlow Zoho CRM (.in)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "deal",
+        "operation": "upsert",
+        "dealName": "={{ $('Validate, Deduplicate & Normalize').item.json.dealName }}",
+        "additionalFields": {
+          "Amount": "={{ $('Validate, Deduplicate & Normalize').item.json.amountMajor }}",
+          "Stage": "={{ $('Validate, Deduplicate & Normalize').item.json.zohoStage }}",
+          "Closing_Date": "={{ $('Validate, Deduplicate & Normalize').item.json.closingDate }}",
+          "Description": "=Event: {{ $('Validate, Deduplicate & Normalize').item.json.eventId }} | Status: {{ $('Validate, Deduplicate & Normalize').item.json.status }} | Reason: {{ $('Validate, Deduplicate & Normalize').item.json.failureReason }}"
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000007",
+      "name": "Zoho CRM: Upsert Payment Deal",
+      "type": "n8n-nodes-base.zohoCrm",
+      "typeVersion": 1,
+      "position": [
+        1880,
+        540
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "zohoOAuth2Api": {
+          "id": "REPLACE_WITH_ZOHO_CREDENTIAL_ID",
+          "name": "PayFlow Zoho CRM (.in)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-payment-failed",
+              "leftValue": "={{ $('Validate, Deduplicate & Normalize').item.json.status }}",
+              "rightValue": "failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000008",
+      "name": "Payment Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.zohoapis.in/crm/v6/Tasks",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "zohoOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ data: [{ Subject: 'Follow up failed payment ' + $('Validate, Deduplicate & Normalize').item.json.paymentId, Priority: 'High', Status: 'Not Started', Due_Date: $('Validate, Deduplicate & Normalize').item.json.closingDate, Description: 'Customer: ' + $('Validate, Deduplicate & Normalize').item.json.customerName + ' (' + $('Validate, Deduplicate & Normalize').item.json.customerEmail + ') | Amount: ' + $('Validate, Deduplicate & Normalize').item.json.amountMajor + ' ' + $('Validate, Deduplicate & Normalize').item.json.currency + ' | Reason: ' + $('Validate, Deduplicate & Normalize').item.json.failureReason }] }) }}",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000009",
+      "name": "Zoho CRM: Create Recovery Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2380,
+        460
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "continueOnFail": true,
+      "credentials": {
+        "zohoOAuth2Api": {
+          "id": "REPLACE_WITH_ZOHO_CREDENTIAL_ID",
+          "name": "PayFlow Zoho CRM (.in)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "mode": "id",
+          "value": "primary"
+        },
+        "start": "={{ $('Validate, Deduplicate & Normalize').item.json.followUpStart }}",
+        "end": "={{ $('Validate, Deduplicate & Normalize').item.json.followUpEnd }}",
+        "additionalFields": {
+          "summary": "=PayFlow Payment Recovery: {{ $('Validate, Deduplicate & Normalize').item.json.customerName }} ({{ $('Validate, Deduplicate & Normalize').item.json.paymentId }})",
+          "description": "=Failed payment follow-up.\nMerchant: {{ $('Validate, Deduplicate & Normalize').item.json.merchantName }}\nAmount: {{ $('Validate, Deduplicate & Normalize').item.json.amountMajor }} {{ $('Validate, Deduplicate & Normalize').item.json.currency }}\nFailure reason: {{ $('Validate, Deduplicate & Normalize').item.json.failureReason }}\nEvent ID: {{ $('Validate, Deduplicate & Normalize').item.json.eventId }}",
+          "attendees": [
+            "={{ $('Validate, Deduplicate & Normalize').item.json.customerEmail }}"
+          ]
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000010",
+      "name": "Google Calendar: Schedule Recovery Call",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        2640,
+        460
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "REPLACE_WITH_GCAL_CREDENTIAL_ID",
+          "name": "Google Calendar Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Validate, Deduplicate & Normalize').item.json.customerEmail }}",
+        "subject": "=Action needed: Your {{ $('Validate, Deduplicate & Normalize').item.json.amountMajor }} {{ $('Validate, Deduplicate & Normalize').item.json.currency }} payment to {{ $('Validate, Deduplicate & Normalize').item.json.merchantName }} failed",
+        "message": "=Hi {{ $('Validate, Deduplicate & Normalize').item.json.customerName }},\n\nYour recent payment ({{ $('Validate, Deduplicate & Normalize').item.json.paymentId }}) for {{ $('Validate, Deduplicate & Normalize').item.json.amountMajor }} {{ $('Validate, Deduplicate & Normalize').item.json.currency }} to {{ $('Validate, Deduplicate & Normalize').item.json.merchantName }} could not be completed.\n\nReason: {{ $('Validate, Deduplicate & Normalize').item.json.failureReason }}\n\nWe have scheduled a follow-up call on your calendar to help resolve this.\n\nRegards,\nPayFlow Automated Billing",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000011",
+      "name": "Gmail: Send Payment Failed Notice",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2900,
+        460
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Validate, Deduplicate & Normalize').item.json.customerEmail }}",
+        "subject": "=Payment confirmed: {{ $('Validate, Deduplicate & Normalize').item.json.amountMajor }} {{ $('Validate, Deduplicate & Normalize').item.json.currency }} to {{ $('Validate, Deduplicate & Normalize').item.json.merchantName }}",
+        "message": "=Hi {{ $('Validate, Deduplicate & Normalize').item.json.customerName }},\n\nThank you! Your payment ({{ $('Validate, Deduplicate & Normalize').item.json.paymentId }}) for {{ $('Validate, Deduplicate & Normalize').item.json.amountMajor }} {{ $('Validate, Deduplicate & Normalize').item.json.currency }} to {{ $('Validate, Deduplicate & Normalize').item.json.merchantName }} has succeeded.\n\nDescription: {{ $('Validate, Deduplicate & Normalize').item.json.description }}\n\nRegards,\nPayFlow Automated Billing",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000012",
+      "name": "Gmail: Send Payment Receipt",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2380,
+        680
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const norm = $('Validate, Deduplicate & Normalize').item.json;\nreturn [\n  {\n    json: {\n      workflowStatus: 'completed',\n      eventId: norm.eventId,\n      eventType: norm.eventType,\n      merchantId: norm.merchantId,\n      customerId: norm.customerId,\n      paymentId: norm.paymentId || null,\n      paymentStatus: norm.status || null,\n      completedAt: new Date().toISOString()\n    }\n  }\n];"
+      },
+      "id": "10000000-0000-4000-8000-000000000013",
+      "name": "Build Execution Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3180,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "PayFlow Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Validate, Deduplicate & Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate, Deduplicate & Normalize": {
+      "main": [
+        [
+          {
+            "node": "Is Valid & Not Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid & Not Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Is Merchant Created?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip Invalid or Duplicate Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Merchant Created?": {
+      "main": [
+        [
+          {
+            "node": "Zoho CRM: Upsert Onboarded Merchant",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Customer Created?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zoho CRM: Upsert Onboarded Merchant": {
+      "main": [
+        [
+          {
+            "node": "Zoho CRM: Create Onboarding Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zoho CRM: Create Onboarding Task": {
+      "main": [
+        [
+          {
+            "node": "Google Calendar: Schedule Onboarding Kickoff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Calendar: Schedule Onboarding Kickoff": {
+      "main": [
+        [
+          {
+            "node": "Gmail: Send Merchant Welcome Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: Send Merchant Welcome Email": {
+      "main": [
+        [
+          {
+            "node": "Build Execution Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Customer Created?": {
+      "main": [
+        [
+          {
+            "node": "Zoho CRM: Upsert Customer's Merchant",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Zoho CRM: Upsert Merchant Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zoho CRM: Upsert Customer's Merchant": {
+      "main": [
+        [
+          {
+            "node": "Zoho CRM: Upsert New Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zoho CRM: Upsert New Customer": {
+      "main": [
+        [
+          {
+            "node": "Gmail: Send Customer Welcome Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: Send Customer Welcome Email": {
+      "main": [
+        [
+          {
+            "node": "Build Execution Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zoho CRM: Upsert Merchant Account": {
+      "main": [
+        [
+          {
+            "node": "Zoho CRM: Upsert Customer Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zoho CRM: Upsert Customer Contact": {
+      "main": [
+        [
+          {
+            "node": "Zoho CRM: Upsert Payment Deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zoho CRM: Upsert Payment Deal": {
+      "main": [
+        [
+          {
+            "node": "Payment Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payment Failed?": {
+      "main": [
+        [
+          {
+            "node": "Zoho CRM: Create Recovery Task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail: Send Payment Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zoho CRM: Create Recovery Task": {
+      "main": [
+        [
+          {
+            "node": "Google Calendar: Schedule Recovery Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Calendar: Schedule Recovery Call": {
+      "main": [
+        [
+          {
+            "node": "Gmail: Send Payment Failed Notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: Send Payment Failed Notice": {
+      "main": [
+        [
+          {
+            "node": "Build Execution Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: Send Payment Receipt": {
+      "main": [
+        [
+          {
+            "node": "Build Execution Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

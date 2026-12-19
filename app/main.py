@@ -19,6 +19,14 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 async def lifespan(_app: FastAPI):
     # Create missing tables on startup (not a substitute for database migrations)
     Base.metadata.create_all(bind=engine)
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE webhook_events ALTER COLUMN payment_id DROP NOT NULL")
+            )
+            conn.execute(
+                text("ALTER TABLE webhook_events ADD COLUMN IF NOT EXISTS entity_id VARCHAR(32)")
+            )
     yield
 
 

@@ -73,9 +73,10 @@ class WebhookEvent(Base):
     id: Mapped[str] = mapped_column(
         String(32), primary_key=True, default=lambda: generate_id("evt")
     )
-    payment_id: Mapped[str] = mapped_column(
-        String(32), ForeignKey("payments.id"), nullable=False
+    payment_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("payments.id"), nullable=True
     )
+    entity_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     event_type: Mapped[str] = mapped_column(String(50), nullable=False)
     delivery_status: Mapped[str] = mapped_column(String(30), nullable=False)
     http_status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)

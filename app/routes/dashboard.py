@@ -289,6 +289,7 @@ def overview_data(
             {
                 "id": e.id,
                 "payment_id": e.payment_id,
+                "entity_id": e.entity_id or e.payment_id,
                 "event_type": e.event_type,
                 "delivery_status": e.delivery_status,
                 "http_status_code": e.http_status_code,
@@ -471,6 +472,7 @@ def list_webhook_events(
             {
                 "id": e.id,
                 "payment_id": e.payment_id,
+                "entity_id": e.entity_id or e.payment_id,
                 "event_type": e.event_type,
                 "delivery_status": e.delivery_status,
                 "http_status_code": e.http_status_code,

@@ -6,6 +6,7 @@ from app.auth import require_api_auth
 from app.database import get_db
 from app.models import Merchant
 from app.schemas import MerchantCreate, MerchantResponse
+from app.services.webhook_service import send_merchant_webhook
 
 router = APIRouter(
     prefix="/merchants",
@@ -27,6 +28,7 @@ def create_merchant(payload: MerchantCreate, db: Session = Depends(get_db)) -> M
     db.add(merchant)
     db.commit()
     db.refresh(merchant)
+    send_merchant_webhook(merchant, db)
     return merchant
 
 
