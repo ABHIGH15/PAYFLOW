@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="status-strip" id="statusStrip">
+  <div class="status-item">
+    <span class="status-label">API Service</span>
+    <span id="apiStatus" class="badge badge-neutral">Loading...</span>
+  </div>
+  <div class="status-item">
+    <span class="status-label">PostgreSQL</span>
+    <span id="dbStatus" class="badge badge-neutral">Loading...</span>
+  </div>
+  <div class="status-item">
+    <span class="status-label">n8n Webhook</span>
+    <span id="webhookConfigStatus" class="badge badge-neutral">Loading...</span>
+  </div>
+</section>
+
+<section class="kpi-grid" aria-label="Key metrics">
+  <article class="kpi-card">
+    <div class="kpi-label">Total Merchants</div>
+    <div class="kpi-value" id="kpiMerchants">—</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">Total Customers</div>
+    <div class="kpi-value" id="kpiCustomers">—</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">Total Payments</div>
+    <div class="kpi-value" id="kpiPayments">—</div>
+  </article>
+  <article class="kpi-card kpi-success">
+    <div class="kpi-label">Successful Payments</div>
+    <div class="kpi-value" id="kpiSucceeded">—</div>
+  </article>
+  <article class="kpi-card kpi-danger">
+    <div class="kpi-label">Failed Payments</div>
+    <div class="kpi-value" id="kpiFailed">—</div>
+  </article>
+</section>
+
+<section class="panel-grid">
+  <div class="panel">
+    <div class="panel-header">
+      <h2>Recent Payments</h2>
+      <span class="panel-meta">Latest 8 records from PostgreSQL</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Payment ID</th>
+            <th>Merchant</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Created</th>
+          </tr>
+        </thead>
+        <tbody id="recentPaymentsBody">
+          <tr><td colspan="5" class="empty-cell">Loading recent payments...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <h2>Recent Automation Events</h2>
+      <span class="panel-meta">Webhook delivery attempts</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Event ID</th>
+            <th>Type</th>
+            <th>Delivery</th>
+            <th>HTTP</th>
+            <th>Created</th>
+          </tr>
+        </thead>
+        <tbody id="recentEventsBody">
+          <tr><td colspan="5" class="empty-cell">Loading automation events...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

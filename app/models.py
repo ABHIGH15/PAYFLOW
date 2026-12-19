@@ -8,7 +8,7 @@ from app.database import Base
 
 
 def generate_id(prefix: str) -> str:
-    """Create readable prefixed IDs such as mer_..., cus_..., and pay_..."""
+    """Create readable prefixed IDs such as mer_..., cus_..., pay_..., and evt_..."""
     return f"{prefix}_{uuid.uuid4().hex[:12]}"
 
 
@@ -62,6 +62,24 @@ class Payment(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False)
     description: Mapped[str | None] = mapped_column(String(255), nullable=True)
     failure_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+
+class WebhookEvent(Base):
+    __tablename__ = "webhook_events"
+
+    id: Mapped[str] = mapped_column(
+        String(32), primary_key=True, default=lambda: generate_id("evt")
+    )
+    payment_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("payments.id"), nullable=False
+    )
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    delivery_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    http_status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
     )

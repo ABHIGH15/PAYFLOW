@@ -2,12 +2,17 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth import require_api_auth
 from app.database import get_db
 from app.models import Customer, Merchant, Payment
 from app.schemas import PaymentCreate, PaymentResponse
 from app.services.webhook_service import send_payment_webhook
 
-router = APIRouter(prefix="/payments", tags=["Payments"])
+router = APIRouter(
+    prefix="/payments",
+    tags=["Payments"],
+    dependencies=[Depends(require_api_auth)],
+)
 
 
 @router.post("", response_model=PaymentResponse, status_code=status.HTTP_201_CREATED)
@@ -45,7 +50,7 @@ def create_payment(payload: PaymentCreate, db: Session = Depends(get_db)) -> Pay
     db.commit()
     db.refresh(payment)
 
-    send_payment_webhook(payment)
+    send_payment_webhook(payment, db)
     return payment
 
 

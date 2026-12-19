@@ -23,8 +23,11 @@ services:
     ports:
       - "8000:8000"
     environment:
-      APP_NAME: ${APP_NAME:-PayFlow API}
+      APP_NAME: ${APP_NAME:-PayFlow Control Center}
       DATABASE_URL: postgresql://${POSTGRES_USER:-payflow}:${POSTGRES_PASSWORD:-payflow}@db:5432/${POSTGRES_DB:-payflow}
+      DASHBOARD_USERNAME: ${DASHBOARD_USERNAME:-admin}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-payflow-local-dev}
+      SESSION_SECRET: ${SESSION_SECRET:-local-dev-session-secret-change-in-prod}
       N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
 

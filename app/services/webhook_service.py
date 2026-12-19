@@ -1,31 +1,44 @@
 import logging
-import uuid
 from datetime import datetime, timezone
 
 import httpx
+from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Payment
+from app.models import Payment, WebhookEvent, generate_id
 
 logger = logging.getLogger(__name__)
 
 
-def send_payment_webhook(payment: Payment) -> None:
+def send_payment_webhook(payment: Payment, db: Session) -> WebhookEvent:
     """
-    Send a minimal payment event to an n8n webhook URL if configured.
+    Send a payment event to the configured n8n webhook URL and record the attempt.
 
-    Limitations (intentional for this starter version):
-    - No automatic retries if n8n is down.
-    - No durable background queue (delivery happens inline during the request).
-    - No cryptographic HMAC signature verification (uses a simple shared header).
-    - No idempotency keys to deduplicate repeated deliveries.
+    Delivery statuses:
+    - not_configured: N8N_WEBHOOK_URL is not set.
+    - accepted: n8n returned a 2xx HTTP status (confirms receipt, not full workflow completion).
+    - failed: HTTP error status or connection/timeout failure.
     """
+    event_id = generate_id("evt")
+    event_type = f"payment.{payment.status}"
+
     if not settings.n8n_webhook_url:
-        return
+        event = WebhookEvent(
+            id=event_id,
+            payment_id=payment.id,
+            event_type=event_type,
+            delivery_status="not_configured",
+            http_status_code=None,
+            error_message="N8N_WEBHOOK_URL is not configured.",
+        )
+        db.add(event)
+        db.commit()
+        db.refresh(event)
+        return event
 
     payload = {
-        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
-        "event_type": f"payment.{payment.status}",
+        "event_id": event_id,
+        "event_type": event_type,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "data": {
             "payment_id": payment.id,
@@ -44,6 +57,10 @@ def send_payment_webhook(payment: Payment) -> None:
     if settings.n8n_webhook_secret:
         headers["X-PayFlow-Secret"] = settings.n8n_webhook_secret
 
+    delivery_status = "failed"
+    http_status_code: int | None = None
+    error_message: str | None = None
+
     try:
         response = httpx.post(
             settings.n8n_webhook_url,
@@ -51,10 +68,33 @@ def send_payment_webhook(payment: Payment) -> None:
             headers=headers,
             timeout=5.0,
         )
-        response.raise_for_status()
+        http_status_code = response.status_code
+        if response.is_success:
+            delivery_status = "accepted"
+        else:
+            error_message = f"HTTP {response.status_code}: {response.text[:300]}"
+            logger.warning(
+                "Webhook returned non-2xx for payment %s: %s",
+                payment.id,
+                error_message,
+            )
     except httpx.HTTPError as exc:
+        error_message = str(exc)[:500]
         logger.warning(
             "Webhook delivery failed for payment %s (API response unaffected): %s",
             payment.id,
             exc,
         )
+
+    event = WebhookEvent(
+        id=event_id,
+        payment_id=payment.id,
+        event_type=event_type,
+        delivery_status=delivery_status,
+        http_status_code=http_status_code,
+        error_message=error_message,
+    )
+    db.add(event)
+    db.commit()
+    db.refresh(event)
+    return event

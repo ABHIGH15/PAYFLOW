@@ -2,11 +2,16 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth import require_api_auth
 from app.database import get_db
 from app.models import Customer, Merchant
 from app.schemas import CustomerCreate, CustomerResponse
 
-router = APIRouter(prefix="/customers", tags=["Customers"])
+router = APIRouter(
+    prefix="/customers",
+    tags=["Customers"],
+    dependencies=[Depends(require_api_auth)],
+)
 
 
 @router.post("", response_model=CustomerResponse, status_code=status.HTTP_201_CREATED)

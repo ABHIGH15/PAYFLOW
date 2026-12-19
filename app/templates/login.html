@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In · {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <div class="brand login-brand">
+      <div class="brand-mark">PF</div>
+      <div>
+        <div class="brand-name">PayFlow Control Center</div>
+        <div class="brand-sub">Operator sign-in required</div>
+      </div>
+    </div>
+
+    {% if not auth_ready %}
+      <div class="alert alert-error">
+        Dashboard credentials are not configured. Set <code>DASHBOARD_USERNAME</code> and <code>DASHBOARD_PASSWORD</code> environment variables.
+      </div>
+    {% endif %}
+
+    {% if error %}
+      <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/login" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+
+      <label class="field">
+        <span>Username</span>
+        <input type="text" name="username" autocomplete="username" required />
+      </label>
+
+      <label class="field">
+        <span>Password</span>
+        <input type="password" name="password" autocomplete="current-password" required />
+      </label>
+
+      <button type="submit" class="btn btn-primary btn-full" {% if not auth_ready %}disabled{% endif %}>
+        Sign in to Control Center
+      </button>
+    </form>
+
+    <p class="login-hint">
+      Protected by HTTP-only session cookies and CSRF verification.
+    </p>
+  </main>
+</body>
+</html>
